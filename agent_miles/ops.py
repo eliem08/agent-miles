@@ -6,9 +6,22 @@ from collections import defaultdict
 from dataclasses import fields
 from datetime import date
 
+from . import invoicing
 from .core import LoyaltyError, Member, Program
 
-OPS = ("program-init", "reward-add", "promo-add", "join", "purchase", "balance", "redeem", "pay", "offers")
+OPS = (
+    "program-init",
+    "reward-add",
+    "promo-add",
+    "join",
+    "purchase",
+    "balance",
+    "redeem",
+    "pay",
+    "offers",
+    "billing-rate",
+    *invoicing.COMMANDS,
+)
 
 
 def _day(text) -> date:
@@ -89,11 +102,16 @@ def add_ops(sub):
     p.add_argument("member")
     p.add_argument("amount", type=float)
     sub.add_parser("offers", help="the machine-readable offer feed agents read (prints JSON)")
+    p = sub.add_parser("billing-rate", help="what the merchant pays the platform per 1,000 points issued")
+    p.add_argument("--per-1000", type=float, help="new fee in $, from now on; omit to see the fee and the total")
+    invoicing.add_commands(sub)
     for name in OPS:
         sub.choices[name].add_argument("--store", default=store)
 
 
 def run_ops(a) -> int:
+    if a.cmd in invoicing.COMMANDS:
+        return invoicing.run_command(a, _owed, "agent-miles", "Loyalty points issued")
     try:
         prog = load(a.store)
         if a.cmd == "program-init":
@@ -131,7 +149,16 @@ def _member(prog: Program, mid: str) -> Member:
 
 def _run(prog: Program, a):
     c, today = a.cmd, date.today()
-    if c == "reward-add":
+    if c == "billing-rate":
+        issued = prog.points_issued()
+        if a.per_1000 is not None:
+            if not 0 <= a.per_1000 <= 1000:
+                raise LoyaltyError("--per-1000 must be between 0 and 1000 dollars")
+            prog.fee_schedule.append([issued, a.per_1000])
+            print(f"from now on {prog.merchant} pays ${a.per_1000:,.2f} per 1,000 points issued")
+        fee = f"${prog.fee_schedule[-1][1]:,.2f} per 1,000 points" if prog.fee_schedule else "no fee set"
+        print(f"{issued:,} points issued so far; {fee}; fees to date ${prog.fees_owed():,.2f}")
+    elif c == "reward-add":
         if a.points < 1:
             raise LoyaltyError("a reward must cost at least 1 point")
         prog.catalog[a.reward] = a.points
@@ -170,3 +197,9 @@ def _run(prog: Program, a):
         print(f"used {r['points_used']:,} points for ${r['discount']:,.2f} off; cash due ${r['cash_due']:,.2f}")
     else:
         print(json.dumps(prog.feed(today), indent=2))
+
+
+def _owed(store: str) -> dict:
+    """The merchant's running total of platform fees for points issued."""
+    prog = load(store)
+    return {prog.merchant: prog.fees_owed()} if prog and prog.fees_owed() > 0 else {}

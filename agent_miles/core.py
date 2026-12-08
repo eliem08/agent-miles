@@ -39,7 +39,20 @@ class Program:
     daily_cap: int = 20000
     max_purchases_per_day: int = 20
     catalog: dict = field(default_factory=dict)  # reward -> points
+    fee_schedule: list = field(default_factory=list)  # [points issued when the fee started, $ per 1,000 points]
     members: dict = field(default_factory=dict)
+
+    def points_issued(self) -> int:
+        """Every point ever awarded (purchases and bonuses), whether since spent or expired."""
+        return sum(sum(m.earned_by_day.values()) for m in self.members.values())
+
+    def fees_owed(self) -> float:
+        """Running total the merchant owes the platform: each stretch of points at the fee that applied then."""
+        issued, total = self.points_issued(), 0.0
+        for i, (start, fee) in enumerate(self.fee_schedule):
+            end = self.fee_schedule[i + 1][0] if i + 1 < len(self.fee_schedule) else issued
+            total += max(0, min(end, issued) - start) / 1000 * fee
+        return round(total, 2)
 
     def join(self, member_id: str, referred_by: str | None = None) -> Member:
         if referred_by == member_id:

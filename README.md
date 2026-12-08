@@ -34,7 +34,7 @@ docker build -t agent-miles . && docker run -p 8000:8000 -e API_KEYS=sk_... -v a
 
 Every API call needs `Authorization: Bearer <key>` once any key exists; a server on a public address refuses to start without one. Calls are rate-limited per key (60/min, `--rate`) and metered: `agent-miles-web usage` prints calls per key for billing.
 
-Endpoints: `POST /api/demo`, `POST /api/feed`, `POST /api/program-init`, `POST /api/reward-add`, `POST /api/promo-add`, `POST /api/join`, `POST /api/purchase`, `POST /api/balance`, `POST /api/redeem`, `POST /api/pay`, `POST /api/offers`, plus `GET /healthz` and `GET /api/spec` (machine-readable field list).
+Endpoints: `POST /api/demo`, `POST /api/feed`, `POST /api/program-init`, `POST /api/reward-add`, `POST /api/promo-add`, `POST /api/join`, `POST /api/purchase`, `POST /api/balance`, `POST /api/redeem`, `POST /api/pay`, `POST /api/offers`, `POST /api/billing-rate`, `POST /api/billing-customer`, `POST /api/invoice-send`, `POST /api/invoices`, plus `GET /healthz` and `GET /api/spec` (machine-readable field list).
 Files are sent as `{"name": ..., "content": ...}`, folders as `{"files": [...]}` or a base64 zip.
 
 ## Deploy and sell
@@ -96,6 +96,26 @@ pip install -e .
 agent-miles demo
 agent-miles feed > offers.json
 ```
+
+## Billing the merchant for points issued
+
+```bash
+agent-miles billing-rate --per-1000 2                          # $2 per 1,000 points issued, from now on
+agent-miles billing-rate                                       # points issued, current fee, fees to date
+agent-miles billing-customer "Acme Outdoors" --email finance@acme.example
+agent-miles invoice-send                                       # Stripe invoice for fees not yet invoiced
+agent-miles invoices --refresh                                 # paid or still open
+```
+
+- **What is charged:** every point awarded counts, including purchases and bonuses, even if later spent or
+  expired.
+- **Fee changes apply from then on:** points issued before a fee was set, or under an earlier fee, keep the
+  price that applied when they were issued.
+- **Invoices:** each invoice covers only fees not on an earlier one. Stripe emails it with a payment page.
+  - It needs `INVOICE_STRIPE_KEY`.
+  - A rerun or a retry after a timeout never bills twice.
+  - The amount is recorded only once Stripe has finalised the invoice.
+- **Not yet tested live:** tested with a stand-in for Stripe, not a real merchant.
 
 ## Roadmap
 

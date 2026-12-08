@@ -55,5 +55,20 @@
  {
   "op": "feed",
   "payload": {}
+ },
+ {
+  "op": "billing-rate",
+  "payload": {
+   "per_1000": 2.0
+  }
+ },
+ {
+  "op": "invoice-send",
+  "payload": {
+   "currency": "usd",
+   "min": 0.0,
+   "days_due": 14,
+   "dry_run": true
+  }
  }
 ]
