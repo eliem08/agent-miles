@@ -117,6 +117,13 @@ agent-miles invoices --refresh                                 # paid or still o
   - The amount is recorded only once Stripe has finalised the invoice.
 - **Not yet tested live:** tested with a stand-in for Stripe, not a real merchant.
 
+## A public feed agents can find
+
+`https://<your app>/offers.json` serves the programme's earn rates, live promotions, rewards and point value,
+with no API key and open CORS, so a shopping agent can read it. The merchant links it from their own site, for
+example `<link rel="alternate" type="application/json" title="loyalty offers" href=".../offers.json">`. Nothing
+about members is in it.
+
 ## Roadmap
 
 - Program federation: earn at one merchant, redeem at partners (coalition, like airline alliances)
